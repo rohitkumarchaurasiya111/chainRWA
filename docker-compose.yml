@@ -1,0 +1,165 @@
+version: "3.8"
+
+# ==============================================================================
+# ChainRWA: 4-Node BFT Consensus Testnet & Observability Cluster
+# ==============================================================================
+# Orchestrates a full 4-validator HotStuff BFT network (n=4, f=1, Quorum=3)
+# on an isolated bridge network with automated healthcheck convergence.
+# ==============================================================================
+
+networks:
+  chainrwa-net:
+    name: chainrwa-net
+    driver: bridge
+
+volumes:
+  node1-data:
+  node2-data:
+  node3-data:
+  node4-data:
+
+services:
+  # ----------------------------------------------------------------------------
+  # Validator 1 (Bootstrap & Seed Node)
+  # ----------------------------------------------------------------------------
+  validator-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chainrwa-validator-1
+    hostname: validator-1
+    restart: unless-stopped
+    networks:
+      - chainrwa-net
+    ports:
+      - "8545:8545" # JSON-RPC & Telemetry HTTP/WS
+      - "9001:9001" # P2P Transport (TCP)
+    command:
+      - "-node-index=0"
+      - "-p2p-port=9001"
+      - "-rpc-port=8545"
+      - "-data-dir=/chainrwa/data"
+    volumes:
+      - node1-data:/chainrwa/data
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-f", "-X", "POST", "-H", "Content-Type: application/json", "-d", "{\"jsonrpc\":\"2.0\",\"method\":\"eth_blockNumber\",\"params\":[],\"id\":1}", "http://localhost:8545"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+      start_period: 2s
+
+  # ----------------------------------------------------------------------------
+  # Validator 2
+  # ----------------------------------------------------------------------------
+  validator-2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chainrwa-validator-2
+    hostname: validator-2
+    restart: unless-stopped
+    networks:
+      - chainrwa-net
+    ports:
+      - "8546:8546"
+      - "9002:9002"
+    depends_on:
+      validator-1:
+        condition: service_healthy
+    command:
+      - "-node-index=1"
+      - "-p2p-port=9002"
+      - "-rpc-port=8546"
+      - "-data-dir=/chainrwa/data"
+      - "-bootstrap=/dns4/validator-1/tcp/9001/p2p/12D3KooWNtbo58jB5zKugBR36aZo159SwxnvaM9L3sTSv9oJHL3q"
+    volumes:
+      - node2-data:/chainrwa/data
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-f", "-X", "POST", "-H", "Content-Type: application/json", "-d", "{\"jsonrpc\":\"2.0\",\"method\":\"eth_blockNumber\",\"params\":[],\"id\":1}", "http://localhost:8546"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+      start_period: 2s
+
+  # ----------------------------------------------------------------------------
+  # Validator 3
+  # ----------------------------------------------------------------------------
+  validator-3:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chainrwa-validator-3
+    hostname: validator-3
+    restart: unless-stopped
+    networks:
+      - chainrwa-net
+    ports:
+      - "8547:8547"
+      - "9003:9003"
+    depends_on:
+      validator-1:
+        condition: service_healthy
+    command:
+      - "-node-index=2"
+      - "-p2p-port=9003"
+      - "-rpc-port=8547"
+      - "-data-dir=/chainrwa/data"
+      - "-bootstrap=/dns4/validator-1/tcp/9001/p2p/12D3KooWNtbo58jB5zKugBR36aZo159SwxnvaM9L3sTSv9oJHL3q"
+    volumes:
+      - node3-data:/chainrwa/data
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-f", "-X", "POST", "-H", "Content-Type: application/json", "-d", "{\"jsonrpc\":\"2.0\",\"method\":\"eth_blockNumber\",\"params\":[],\"id\":1}", "http://localhost:8547"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+      start_period: 2s
+
+  # ----------------------------------------------------------------------------
+  # Validator 4
+  # ----------------------------------------------------------------------------
+  validator-4:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chainrwa-validator-4
+    hostname: validator-4
+    restart: unless-stopped
+    networks:
+      - chainrwa-net
+    ports:
+      - "8548:8548"
+      - "9004:9004"
+    depends_on:
+      validator-1:
+        condition: service_healthy
+    command:
+      - "-node-index=3"
+      - "-p2p-port=9004"
+      - "-rpc-port=8548"
+      - "-data-dir=/chainrwa/data"
+      - "-bootstrap=/dns4/validator-1/tcp/9001/p2p/12D3KooWNtbo58jB5zKugBR36aZo159SwxnvaM9L3sTSv9oJHL3q"
+    volumes:
+      - node4-data:/chainrwa/data
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-f", "-X", "POST", "-H", "Content-Type: application/json", "-d", "{\"jsonrpc\":\"2.0\",\"method\":\"eth_blockNumber\",\"params\":[],\"id\":1}", "http://localhost:8548"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+      start_period: 2s
+
+  # ----------------------------------------------------------------------------
+  # Web Observability & Compliance Portal
+  # ----------------------------------------------------------------------------
+  dashboard:
+    image: nginx:alpine
+    container_name: chainrwa-dashboard
+    restart: unless-stopped
+    networks:
+      - chainrwa-net
+    ports:
+      - "3000:80"
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+    depends_on:
+      validator-1:
+        condition: service_healthy

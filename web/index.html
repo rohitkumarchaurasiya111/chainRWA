@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChainRWA | Multi-Node Telemetry, Explorer & Compliance Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <nav class="navbar">
+    <div class="brand">
+      <div class="brand-logo">R</div>
+      <div class="brand-text">
+        <h1>ChainRWA</h1>
+      </div>
+      <span class="brand-badge">Layer-1 BFT</span>
+      <span class="brand-badge" style="color: var(--accent-emerald); border-color: rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.1);">ERC-3643</span>
+    </div>
+
+    <div class="nav-controls">
+      <div class="node-select-container">
+        <label for="nodeSelect">RPC Target:</label>
+        <select id="nodeSelect" class="node-select">
+          <option value="http://127.0.0.1:8545">Node 0 (127.0.0.1:8545)</option>
+          <option value="http://127.0.0.1:8546">Node 1 (127.0.0.1:8546)</option>
+          <option value="http://127.0.0.1:8547">Node 2 (127.0.0.1:8547)</option>
+          <option value="http://127.0.0.1:8548">Node 3 (127.0.0.1:8548)</option>
+        </select>
+      </div>
+
+      <div class="live-beacon">
+        <div class="pulse-dot" id="connectionBeacon"></div>
+        <span id="connectionStatus">Connecting...</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Navigation Tabs -->
+  <div class="tabs-bar">
+    <button class="tab-btn active" data-tab="tab-consensus">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      Consensus & Cluster Monitor
+    </button>
+    <button class="tab-btn" data-tab="tab-explorer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M3 9h18"/></svg>
+      Block & Tx Explorer
+    </button>
+    <button class="tab-btn" data-tab="tab-compliance">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      RWA Compliance & Operations
+    </button>
+  </div>
+
+  <div class="container">
+
+    <!-- Global Key Metrics Banner -->
+    <div class="stats-banner">
+      <div class="stat-card">
+        <div class="stat-title">Current Block Height</div>
+        <div class="stat-value" id="statBlockHeight">0</div>
+        <div class="stat-sub" id="statTimestamp">Waiting for telemetry...</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-title">Consensus View / Round</div>
+        <div class="stat-value" id="statView">View #0</div>
+        <div class="stat-sub" id="statLeader">Leader: 0x...</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-title">Commit Finality Latency</div>
+        <div class="stat-value" id="statLatency">380 <span style="font-size: 1rem; color: var(--text-dim);">ms</span></div>
+        <div class="stat-sub">Deterministic BFT Settlement</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-title">Mempool Queue</div>
+        <div class="stat-value" id="statMempool">0 <span style="font-size: 1rem; color: var(--text-dim);">txs</span></div>
+        <div class="stat-sub">FIFO / Zero-MEV Protected</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-title">Active P2P Peers</div>
+        <div class="stat-value" id="statPeers">3 <span style="font-size: 1rem; color: var(--text-dim);">peers</span></div>
+        <div class="stat-sub">go-libp2p GossipSub Mesh</div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 1: Consensus & Cluster Health Monitor                                 -->
+    <!-- ========================================================================= -->
+    <div id="tab-consensus" class="tab-content active">
+      
+      <!-- 4-Node Cluster Visualizer Grid -->
+      <div class="section-header">
+        <div class="section-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          BFT Validator Cluster (n=4, f=1, Quorum=3)
+        </div>
+        <button class="btn" id="btnRefreshCluster" style="font-size: 0.75rem; padding: 0.35rem 0.75rem;">
+          ↻ Refresh Cluster
+        </button>
+      </div>
+
+      <div class="nodes-grid" id="clusterNodesGrid">
+        <!-- Node Cards populated dynamically -->
+      </div>
+
+      <!-- HotStuff 3-Phase Pipeline -->
+      <div class="pipeline-card">
+        <div class="section-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          HotStuff-Inspired 3-Phase Pipelined Commit
+        </div>
+        <div class="pipeline-steps">
+          <div class="step-card active" id="stepProposal">
+            <div class="step-num">Stage 1</div>
+            <div class="step-name">Block Proposal</div>
+            <div class="step-desc">Leader broadcasts block & highest known QC</div>
+          </div>
+          <div class="step-card active" id="stepPrevote">
+            <div class="step-num">Stage 2</div>
+            <div class="step-name">Prevote Polka</div>
+            <div class="step-desc">≥ 2f+1 signatures verify EVM state transition</div>
+          </div>
+          <div class="step-card active" id="stepPrecommit">
+            <div class="step-num">Stage 3</div>
+            <div class="step-name">Precommit Lock</div>
+            <div class="step-desc">≥ 2f+1 validators lock onto candidate proposal</div>
+          </div>
+          <div class="step-card finalized" id="stepCommit">
+            <div class="step-num">Stage 4</div>
+            <div class="step-name">Finalized Commit</div>
+            <div class="step-desc">Deterministic settlement (0 reorg risk)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Consensus Event Feed -->
+      <div class="table-container">
+        <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--bg-card-border); font-weight: 600;">
+          Real-Time P2P & Consensus Event Log
+        </div>
+        <div id="liveEventLog" style="max-height: 250px; overflow-y: auto; padding: 0.75rem 1.25rem; font-family: var(--font-mono); font-size: 0.8rem;">
+          <div style="color: var(--text-dim);">Listening for live WebSocket events...</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 2: Block & Transaction Explorer                                       -->
+    <!-- ========================================================================= -->
+    <div id="tab-explorer" class="tab-content">
+      
+      <div class="section-header">
+        <div class="section-title">Recent Finalized Blocks</div>
+        <div style="display: flex; gap: 0.5rem;">
+          <input type="text" id="explorerSearch" class="form-input" placeholder="Search block height or tx hash..." style="width: 320px;">
+          <button class="btn" id="btnSearch">Search</button>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Height</th>
+              <th>Block Hash</th>
+              <th>Merkle State Root</th>
+              <th>Transactions</th>
+              <th>Timestamp</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="blocksTableBody">
+            <tr><td colspan="6" style="text-align: center; color: var(--text-dim);">Loading block ledger...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-header" style="margin-top: 2rem;">
+        <div class="section-title">Recent Transactions</div>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Tx Hash</th>
+              <th>From</th>
+              <th>To</th>
+              <th>Gas Limit</th>
+              <th>Nonce</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="txsTableBody">
+            <tr><td colspan="6" style="text-align: center; color: var(--text-dim);">No transactions observed yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 3: RWA Asset & Compliance Portal                                      -->
+    <!-- ========================================================================= -->
+    <div id="tab-compliance" class="tab-content">
+      
+      <!-- Token Overview Banner -->
+      <div class="stat-card" style="margin-bottom: 1.5rem; border-color: rgba(6, 182, 212, 0.3);">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div class="stat-title">Deployed Compliant Asset Token</div>
+            <div style="font-size: 1.5rem; font-weight: 700; color: #fff;">
+              <span id="rwaTokenName">US Treasury Bond RWA</span> (<span id="rwaTokenSymbol">rUSTB</span>)
+            </div>
+          </div>
+          <div style="text-align: right;">
+            <div class="stat-title">Total Circulation</div>
+            <div style="font-size: 1.5rem; font-weight: 700; font-family: var(--font-mono); color: var(--accent-emerald);" id="rwaTotalSupply">
+              0 tokens
+            </div>
+          </div>
+        </div>
+        <div style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.8rem; font-family: var(--font-mono); color: var(--text-dim);">
+          <div>Token: <span id="rwaAddrText" style="color: var(--text-muted);">0x...</span></div>
+          <div>Compliance Engine: <span id="compAddrText" style="color: var(--text-muted);">0x...</span></div>
+          <div>Identity Registry: <span id="idRegAddrText" style="color: var(--text-muted);">0x...</span></div>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        
+        <!-- Panel 1: Investor KYC Manager -->
+        <div class="form-card">
+          <div class="section-title" style="margin-bottom: 1rem;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+            On-Chain KYC Identity Manager
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">Investor Wallet Address</label>
+            <input type="text" id="kycAddress" class="form-input" placeholder="0x1111111111111111111111111111111111111111">
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+              <label class="form-label">Country Code (ISO-3166)</label>
+              <select id="kycCountry" class="form-select">
+                <option value="840">840 - United States</option>
+                <option value="276">276 - Germany (EU)</option>
+                <option value="702">702 - Singapore</option>
+                <option value="826">826 - United Kingdom</option>
+                <option value="999">999 - Sanctioned Regime</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Investor Accreditation Tier</label>
+              <select id="kycTier" class="form-select">
+                <option value="1">Tier 1 - Institutional / Qualified</option>
+                <option value="2">Tier 2 - Accredited Individual</option>
+                <option value="3">Tier 3 - Retail Accredited</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
+            <button class="btn btn-block" id="btnRegisterKYC" style="background: var(--accent-emerald);">
+              ✓ Register / Approve Claim
+            </button>
+            <button class="btn btn-danger" id="btnRevokeKYC">
+              ✕ Revoke
+            </button>
+          </div>
+          
+          <div style="margin-top: 1rem;">
+            <button class="btn btn-block" id="btnCheckKYC" style="background: rgba(255,255,255,0.05); color: var(--text-muted); border: 1px solid var(--bg-card-border);">
+              🔍 Query On-Chain Status
+            </button>
+          </div>
+          <div id="kycStatusResult" style="margin-top: 0.75rem; font-family: var(--font-mono); font-size: 0.8rem;"></div>
+        </div>
+
+        <!-- Panel 2: Asset Lifecycle & Minting -->
+        <div class="form-card">
+          <div class="section-title" style="margin-bottom: 1rem;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+            Asset Lifecycle & Minting Operations
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Recipient Wallet Address</label>
+            <input type="text" id="mintRecipient" class="form-input" placeholder="0x1111111111111111111111111111111111111111">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Token Amount</label>
+            <input type="number" id="mintAmount" class="form-input" placeholder="1000" value="1000">
+          </div>
+
+          <button class="btn btn-block" id="btnMintTokens" style="margin-top: 1.5rem;">
+            Mint Compliant RWA Tokens
+          </button>
+        </div>
+
+        <!-- Panel 3: Compliance Enforcement Sandbox -->
+        <div class="form-card" style="border-color: rgba(244, 63, 94, 0.4);">
+          <div class="section-title" style="margin-bottom: 1rem; color: var(--accent-rose);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Compliance Revert Sandbox
+          </div>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Demonstrate regulatory enforcement by attempting an unverified transfer. The EVM will reject the execution atomically.
+          </p>
+
+          <button class="btn btn-danger btn-block" id="btnTestRevert" style="padding: 0.85rem 1rem;">
+            ⚡ Trigger Non-Whitelisted Transfer Attack
+          </button>
+
+          <div id="revertSimulationOutput" style="margin-top: 1rem; display: none;">
+            <div style="padding: 0.75rem; border-radius: var(--radius-sm); background: rgba(244, 63, 94, 0.1); border: 1px solid var(--accent-rose); font-size: 0.8rem; font-family: var(--font-mono); color: var(--accent-rose);">
+              <strong>[EVM Revert Caught]:</strong><br>
+              <span id="revertMsgText">RWA: Transfer Prohibited by Compliance</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 4: Administrative Legal Recourse & Recovery -->
+        <div class="form-card" style="border-color: rgba(245, 158, 11, 0.4);">
+          <div class="section-title" style="margin-bottom: 1rem; color: var(--accent-amber);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Administrative Freeze & Lost-Key Recovery
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Account to Freeze / Unfreeze</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <input type="text" id="freezeTarget" class="form-input" placeholder="0xTargetWallet...">
+              <button class="btn btn-amber" id="btnToggleFreeze">Freeze</button>
+            </div>
+          </div>
+
+          <div style="border-top: 1px solid var(--bg-card-border); margin: 1.25rem 0; padding-top: 1rem;">
+            <div style="font-weight: 600; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+              Lost-Key Recovery Clawback (`recoveryTransfer`)
+            </div>
+            <div class="form-group">
+              <label class="form-label">Compromised / Lost Wallet</label>
+              <input type="text" id="recoveryLostWallet" class="form-input" placeholder="0xLostWallet...">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Attested New Wallet (KYC Verified)</label>
+              <input type="text" id="recoveryNewWallet" class="form-input" placeholder="0xNewAttestedWallet...">
+            </div>
+            <button class="btn btn-amber btn-block" id="btnExecuteRecovery">
+              ⚖ Execute Court-Ordered Key Recovery
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Block & Transaction Details Modal -->
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 id="modalTitle" style="font-size: 1.1rem; font-weight: 700;">Block Details</h3>
+        <button class="modal-close" id="modalCloseBtn">&times;</button>
+      </div>
+      <div id="modalBody">
+        <pre><code id="modalJson"></code></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+name: ChainRWA CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ----------------------------------------------------------------------------
+  # Job 1: Lint & Code Quality (golangci-lint & gofmt)
+  # ----------------------------------------------------------------------------
+  lint:
+    name: Lint & Code Quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: true
+
+      - name: Verify Code Formatting (gofmt)
+        run: |
+          UNFORMATTED=$(gofmt -l .)
+          if [ -n "$UNFORMATTED" ]; then
+            echo "The following files are not properly formatted:"
+            echo "$UNFORMATTED"
+            exit 1
+          fi
+
+      - name: Run Go Vet
+        run: go vet ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.64
+          args: --timeout=5m
+        continue-on-error: true
+
+  # ----------------------------------------------------------------------------
+  # Job 2: Unit & State Determinism Concurrency Tests (with -race detector)
+  # ----------------------------------------------------------------------------
+  unit-tests:
+    name: Core Unit & Race Tests
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: true
+
+      - name: Execute Core & State Tests with Race Detector
+        run: |
+          go test -race ./core/... ./rpc/... ./contracts/... -v
+
+  # ----------------------------------------------------------------------------
+  # Job 3: Byzantine Fault Injection & Differential State Fuzzing
+  # ----------------------------------------------------------------------------
+  consensus-and-fuzzing:
+    name: BFT Fault Injection & State Fuzzing
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: true
+
+      - name: Run Security & Resilience Hardening Suite
+        run: |
+          go test ./test/... -v -timeout 10m
+
+  # ----------------------------------------------------------------------------
+  # Job 4: Smart Contract Compilation & Verification
+  # ----------------------------------------------------------------------------
+  smart-contracts:
+    name: Smart Contract Compilation & Verification
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: true
+
+      - name: Install Solidity Compiler (solc)
+        run: |
+          sudo add-apt-repository -y ppa:ethereum/ethereum
+          sudo apt-get update
+          sudo apt-get install -y solc
+          solc --version
+
+      - name: Compile Solidity Smart Contracts
+        run: |
+          chmod +x scripts/compile_contracts.sh
+          ./scripts/compile_contracts.sh
+
+      - name: Verify Embedded Bytecode & Contract ABIs
+        run: |
+          go test ./contracts -v -run TestRWAContractsEVM
+
+  # ----------------------------------------------------------------------------
+  # Job 5: End-to-End Docker Cluster Smoke Test & Asset Lifecycle Execution
+  # ----------------------------------------------------------------------------
+  e2e-cluster-test:
+    name: Docker 4-Node E2E Testnet
+    runs-on: ubuntu-latest
+    needs: [unit-tests, consensus-and-fuzzing, smart-contracts]
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: true
+
+      - name: Build & Launch Docker Compose Cluster
+        run: |
+          docker compose up -d --build
+
+      - name: Await Cluster Consensus Convergence
+        run: |
+          echo "Waiting for validator-1 JSON-RPC to become healthy..."
+          READY=0
+          for i in {1..30}; do
+            if curl -s -X POST http://127.0.0.1:8545 -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' | grep -q "result"; then
+              READY=1
+              echo "Validator 1 is healthy on port 8545."
+              break
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "Timeout waiting for cluster convergence."
+            docker compose logs
+            exit 1
+          fi
+
+      - name: Deploy Compliant RWA Contract Suite
+        run: |
+          go run scripts/deploy_rwa.go -rpc http://127.0.0.1:8545
+
+      - name: Execute Full Compliance Asset Lifecycle
+        run: |
+          go run scripts/test_rwa_lifecycle.go -rpc http://127.0.0.1:8545
+
+      - name: Assert Block Height Progression
+        run: |
+          sleep 4
+          HEIGHT_HEX=$(curl -s -X POST http://127.0.0.1:8545 -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' | grep -o '"result":"[^"]*"' | cut -d'"' -f4)
+          HEIGHT=$((16#${HEIGHT_HEX#0x}))
+          echo "Finalized Block Height on Cluster: $HEIGHT"
+          if [ "$HEIGHT" -lt 5 ]; then
+            echo "Error: Expected block height >= 5, got $HEIGHT"
+            docker compose logs validator-1
+            exit 1
+          fi
+          echo "✓ Consensus finalized successfully with block height $HEIGHT >= 5"
+
+      - name: Teardown Docker Cluster
+        if: always()
+        run: |
+          docker compose down -v
