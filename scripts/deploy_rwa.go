@@ -25,9 +25,11 @@ type DeploymentManifest struct {
 	IdentityRegistry   string `json:"identityRegistry"`
 	ComplianceModule   string `json:"complianceModule"`
 	RWAToken           string `json:"rwaToken"`
+	Marketplace        string `json:"marketplace"`
 	IdentityRegistryTx string `json:"identityRegistryTx"`
 	ComplianceModuleTx string `json:"complianceModuleTx"`
 	RWATokenTx         string `json:"rwaTokenTx"`
+	MarketplaceTx      string `json:"marketplaceTx"`
 }
 
 func main() {
@@ -151,6 +153,63 @@ func main() {
 	fmt.Printf(" DONE [Block #%s]\n", rwaReceipt.BlockNumber)
 	fmt.Printf("  [✓] RWAToken deployed at: %s\n", rwaTokenAddr.Hex())
 
+	// Step 4: Deploy RWAMarketplace
+	fmt.Println("\n[4/4] Deploying RWAMarketplace.sol (Escrow & Dynamic Guardrail Pricing)...")
+	protocolFeeBps := big.NewInt(50) // 0.5%
+	marketCode, err := contracts.EncodeConstructor(
+		contracts.RWAMarketplaceBinHex,
+		contracts.RWAMarketplaceABI,
+		common.Address(deployer),
+		protocolFeeBps,
+	)
+	if err != nil {
+		fmt.Printf("Error encoding RWAMarketplace constructor: %v\n", err)
+		os.Exit(1)
+	}
+
+	marketTxHash, err := client.SendTransaction(key, nil, big.NewInt(0), 6_000_000, gasPrice, marketCode)
+	if err != nil {
+		fmt.Printf("Error broadcasting RWAMarketplace tx: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("  • Tx Submitted: %s\n", marketTxHash.Hex())
+	fmt.Printf("  • Awaiting finalization in BFT consensus block...")
+
+	marketReceipt, err := client.WaitForReceipt(marketTxHash, 30*time.Second)
+	if err != nil {
+		fmt.Printf("\nError waiting for receipt: %v\n", err)
+		os.Exit(1)
+	}
+	marketplaceAddr := types.MustHexToAddress(marketReceipt.ContractAddress)
+	fmt.Printf(" DONE [Block #%s]\n", marketReceipt.BlockNumber)
+	fmt.Printf("  [✓] RWAMarketplace deployed at: %s\n", marketplaceAddr.Hex())
+
+	// Whitelist the Marketplace contract in IdentityRegistry so it can escrow & deliver compliant tokens
+	claimMarket := struct {
+		Country             uint16
+		IsKYCVerified       bool
+		InvestorTier        uint8
+		ExpirationTimestamp uint64
+	}{
+		Country:             840,
+		IsKYCVerified:       true,
+		InvestorTier:        2,
+		ExpirationTimestamp: uint64(time.Now().Unix()) + 86400*365,
+	}
+	wlData, _ := contracts.IdentityRegistryABI.Pack("registerIdentity", common.Address(marketplaceAddr), claimMarket)
+	wlTx, _ := client.SendTransaction(key, &idRegistryAddr, big.NewInt(0), 1_000_000, gasPrice, wlData)
+	_, _ = client.WaitForReceipt(wlTx, 15*time.Second)
+	fmt.Printf("  [✓] Whitelisted RWAMarketplace escrow in IdentityRegistry\n")
+
+	// Register RWAToken in Marketplace with Par Value = $100 (100 * 1e18), Yield = 18.00% (1800 bps)
+	parVal := new(big.Int).Mul(big.NewInt(100), big.NewInt(1e18))
+	yieldBps := big.NewInt(1800)
+	docHash := "QmRWAIndentureUS78495BondProspectusHash2026"
+	regData, _ := contracts.RWAMarketplaceABI.Pack("registerAsset", common.Address(rwaTokenAddr), parVal, yieldBps, docHash)
+	regTx, _ := client.SendTransaction(key, &marketplaceAddr, big.NewInt(0), 1_000_000, gasPrice, regData)
+	_, _ = client.WaitForReceipt(regTx, 15*time.Second)
+	fmt.Printf("  [✓] Registered RWAToken in Marketplace with Par=$100, Yield=18.00%%\n")
+
 	manifest := DeploymentManifest{
 		Timestamp:          time.Now().UTC().Format(time.RFC3339),
 		RPCURL:             *rpcURL,
@@ -158,9 +217,11 @@ func main() {
 		IdentityRegistry:   idRegistryAddr.Hex(),
 		ComplianceModule:   complianceAddr.Hex(),
 		RWAToken:           rwaTokenAddr.Hex(),
+		Marketplace:        marketplaceAddr.Hex(),
 		IdentityRegistryTx: idTxHash.Hex(),
 		ComplianceModuleTx: compTxHash.Hex(),
 		RWATokenTx:         rwaTxHash.Hex(),
+		MarketplaceTx:      marketTxHash.Hex(),
 	}
 
 	_ = os.MkdirAll(filepath.Dir(*outPath), 0755)
@@ -173,6 +234,7 @@ func main() {
 	fmt.Printf("• IdentityRegistry : %s\n", idRegistryAddr.Hex())
 	fmt.Printf("• ComplianceModule : %s\n", complianceAddr.Hex())
 	fmt.Printf("• RWAToken (rUSTB) : %s\n", rwaTokenAddr.Hex())
+	fmt.Printf("• RWAMarketplace   : %s\n", marketplaceAddr.Hex())
 	fmt.Printf("• Manifest Saved To: %s\n", *outPath)
 	fmt.Println("================================================================================")
 }

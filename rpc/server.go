@@ -87,6 +87,18 @@ func (s *Server) Start(addr string) error {
 	mux.HandleFunc("/metrics", PrometheusMetricsHandler(provider))
 	mux.HandleFunc("/api/stats", JSONStatsHandler(provider))
 	mux.HandleFunc("/api/cluster", s.handleClusterStats)
+	mux.HandleFunc("/api/contracts", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Content-Type", "application/json")
+		searchData := []string{".chainrwa/deployed_contracts.json", "../.chainrwa/deployed_contracts.json"}
+		for _, p := range searchData {
+			if data, err := os.ReadFile(p); err == nil {
+				_, _ = w.Write(data)
+				return
+			}
+		}
+		http.Error(w, `{"error":"no deployed contracts"}`, http.StatusNotFound)
+	})
 	mux.HandleFunc("/dashboard/", s.handleDashboard)
 	mux.HandleFunc("/dashboard", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/dashboard/", http.StatusMovedPermanently)
@@ -288,6 +300,18 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	if subPath == "" {
 		http.ServeFile(w, r, filepath.Join(targetDir, "index.html"))
 		return
+	}
+
+	if strings.HasPrefix(subPath, ".chainrwa/") {
+		searchData := []string{".chainrwa", "../.chainrwa", "../../.chainrwa"}
+		cleanRel := strings.TrimPrefix(subPath, ".chainrwa/")
+		for _, d := range searchData {
+			fp := filepath.Join(d, filepath.Clean(cleanRel))
+			if fi, err := os.Stat(fp); err == nil && !fi.IsDir() {
+				http.ServeFile(w, r, fp)
+				return
+			}
+		}
 	}
 
 	filePath := filepath.Join(targetDir, filepath.Clean(subPath))

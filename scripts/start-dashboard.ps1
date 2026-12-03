@@ -14,7 +14,7 @@ Write-Host "      ChainRWA: Web Telemetry, Explorer & Compliance Portal Launcher
 Write-Host "================================================================================" -ForegroundColor Cyan
 
 # Check if Node 0 is active on port 8545
-Write-Host "• Probing ChainRWA Node 0 JSON-RPC at http://127.0.0.1:8545..."
+Write-Host "* Probing ChainRWA Node 0 JSON-RPC at http://127.0.0.1:8545..."
 $isOnline = $false
 try {
     $resp = Invoke-RestMethod -Uri "http://127.0.0.1:8545" -Method Post -ContentType "application/json" -Body '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' -TimeoutSec 2 -ErrorAction SilentlyContinue
@@ -24,7 +24,7 @@ try {
 } catch { }
 
 if ($isOnline) {
-    Write-Host "[✓] Node 0 is online and responsive." -ForegroundColor Green
+    Write-Host "[OK] Node 0 is online and responsive." -ForegroundColor Green
 } else {
     Write-Host "[!] Node 0 is not currently running on port 8545." -ForegroundColor Yellow
     Write-Host "    Spawning background testnet cluster for you..." -ForegroundColor Cyan
@@ -33,10 +33,10 @@ if ($isOnline) {
 }
 
 $dashboardUrl = "http://127.0.0.1:8545/dashboard/"
-Write-Host "`n[✓] Launching ChainRWA Dashboard at: $dashboardUrl" -ForegroundColor Green
-Write-Host "    • Consensus & Cluster Health Monitor (HotStuff BFT)"
-Write-Host "    • On-Chain Block & Transaction Explorer"
-Write-Host "    • RWA Compliance & Investor Identity Operations Console"
+Write-Host "`n[OK] Launching ChainRWA Dashboard at: $dashboardUrl" -ForegroundColor Green
+Write-Host "    * Consensus & Cluster Health Monitor (HotStuff BFT)"
+Write-Host "    * On-Chain Block & Transaction Explorer"
+Write-Host "    * RWA Compliance & Investor Identity Operations Console"
 
 Start-Process $dashboardUrl
 

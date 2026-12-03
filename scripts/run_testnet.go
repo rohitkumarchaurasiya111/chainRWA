@@ -93,13 +93,12 @@ func main() {
 		daemon.StartBlockProducer(500 * time.Millisecond)
 		nodes[i] = daemon
 
-		if i > 0 {
-			// Connect to node 0 directly
-			h0Info := peer.AddrInfo{
-				ID:    nodes[0].Host.ID(),
-				Addrs: nodes[0].Host.Addrs(),
+		for j := 0; j < i; j++ {
+			hjInfo := peer.AddrInfo{
+				ID:    nodes[j].Host.ID(),
+				Addrs: nodes[j].Host.Addrs(),
 			}
-			_ = daemon.Host.Connect(nodes[0].Context(), h0Info)
+			_ = daemon.Host.Connect(nodes[j].Context(), hjInfo)
 		}
 	}
 

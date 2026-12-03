@@ -231,7 +231,7 @@ func (n *Node) Start() error {
 	if n.cfg.RPCPort > 0 {
 		api := rpc.NewNodeAPI(n)
 		server := rpc.NewServer(api)
-		rpcAddr := fmt.Sprintf("127.0.0.1:%d", n.cfg.RPCPort)
+		rpcAddr := fmt.Sprintf("0.0.0.0:%d", n.cfg.RPCPort)
 		if err := server.Start(rpcAddr); err != nil {
 			return fmt.Errorf("failed to start RPC server on %s: %w", rpcAddr, err)
 		}

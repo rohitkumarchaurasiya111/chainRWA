@@ -1,0 +1,13 @@
+{
+  "timestamp": "2026-12-01T05:26:37Z",
+  "rpcURL": "http://127.0.0.1:8545",
+  "deployer": "0x0d8e461687b7d06f86ec348e0c270b0f279855f0",
+  "identityRegistry": "0x64a0c1e43f96accd29215cd58616a1f9496176c9",
+  "complianceModule": "0x54f10d89ff023c9bfc3fa35849dc1766a8298600",
+  "rwaToken": "0x6f7616d5ed80ae8d278e4db1cf3b07fbf2f3d633",
+  "marketplace": "0x2f20d9bd38f4299ec02e145da4b7d9d30a3d43a3",
+  "identityRegistryTx": "0x7383250596fab0f4e9a186057b5722d1558eb618bdc947ac7d6cbce235b930d3",
+  "complianceModuleTx": "0xaf9f255f8ea4e3046f6f498ae476b4c119a63a800d1260fb2955f631b583b52b",
+  "rwaTokenTx": "0xe8e4265134ac4258838a2eacc039afb023d3a377828a62a7915f326f310f1844",
+  "marketplaceTx": "0xa5ba2d8a0afe28d8c2e8439d41b8dc2983a3b4a7a740abb2ee6b4cc3bd82ef0e"
+}

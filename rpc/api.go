@@ -532,20 +532,28 @@ func (api *NodeAPI) GetClusterStats() ([]map[string]interface{}, error) {
 			"peers":  0,
 		}
 
-		// Quick check
+		// Quick check (try localhost first, then Docker service hostname)
 		client := http.Client{Timeout: 300 * time.Millisecond}
 		reqBody := `{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}`
-		resp, err := client.Post(fmt.Sprintf("http://127.0.0.1:%d", n.Port), "application/json", strings.NewReader(reqBody))
-		if err == nil {
-			var rpcResp struct {
-				Result string `json:"result"`
+		urls := []string{
+			fmt.Sprintf("http://127.0.0.1:%d", n.Port),
+			fmt.Sprintf("http://validator-%d:%d", i+1, n.Port),
+		}
+		for _, targetURL := range urls {
+			resp, err := client.Post(targetURL, "application/json", strings.NewReader(reqBody))
+			if err == nil {
+				var rpcResp struct {
+					Result string `json:"result"`
+				}
+				if err := json.NewDecoder(resp.Body).Decode(&rpcResp); err == nil && rpcResp.Result != "" {
+					h, _ := strconv.ParseUint(strings.TrimPrefix(rpcResp.Result, "0x"), 16, 64)
+					nodeInfo["online"] = true
+					nodeInfo["height"] = h
+					_ = resp.Body.Close()
+					break
+				}
+				_ = resp.Body.Close()
 			}
-			if err := json.NewDecoder(resp.Body).Decode(&rpcResp); err == nil && rpcResp.Result != "" {
-				h, _ := strconv.ParseUint(strings.TrimPrefix(rpcResp.Result, "0x"), 16, 64)
-				nodeInfo["online"] = true
-				nodeInfo["height"] = h
-			}
-			_ = resp.Body.Close()
 		}
 
 		results[i] = nodeInfo

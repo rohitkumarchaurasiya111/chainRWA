@@ -27,11 +27,18 @@ var RWATokenBinHex string
 //go:embed build/RWAToken_sol_RWAToken.abi
 var RWATokenABIJSON string
 
+//go:embed build/RWAMarketplace_sol_RWAMarketplace.bin
+var RWAMarketplaceBinHex string
+
+//go:embed build/RWAMarketplace_sol_RWAMarketplace.abi
+var RWAMarketplaceABIJSON string
+
 // Parsed ABIs
 var (
 	IdentityRegistryABI abi.ABI
 	ComplianceModuleABI abi.ABI
 	RWATokenABI         abi.ABI
+	RWAMarketplaceABI   abi.ABI
 )
 
 func init() {
@@ -49,6 +56,11 @@ func init() {
 	RWATokenABI, err = abi.JSON(strings.NewReader(RWATokenABIJSON))
 	if err != nil {
 		panic(fmt.Sprintf("failed to parse RWAToken ABI: %v", err))
+	}
+
+	RWAMarketplaceABI, err = abi.JSON(strings.NewReader(RWAMarketplaceABIJSON))
+	if err != nil {
+		panic(fmt.Sprintf("failed to parse RWAMarketplace ABI: %v", err))
 	}
 }
 
